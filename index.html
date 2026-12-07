@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book Social Scheduler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F3F4F6',
+            surface: '#FFFFFF',
+            ink: '#1C1917',
+            subtle: '#E5E7EB',
+            terracotta: {
+              bg: '#FEF2F2',
+              text: '#991B1B',
+              border: '#FECACA',
+              dot: '#DC2626'
+            },
+            amber: {
+              bg: '#FFFBEB',
+              text: '#92400E',
+              border: '#FDE68A',
+              dot: '#D97706'
+            },
+            sage: {
+              bg: '#ECFDF5',
+              text: '#065F46',
+              border: '#A7F3D0',
+              dot: '#059669'
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-canvas text-ink font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-subtle sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-ink text-white text-sm font-semibold">B</span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-ink">Book Social Scheduler</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-gray-500 mt-1">Equal exposure rotation for books, bundles, and merchandise based on time since last post</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="openCategoryModal()"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white border border-subtle text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+          Categories
+        </button>
+        <button type="button" onclick="openBackupModal()"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white border border-subtle text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+          Export / Import
+        </button>
+        <button type="button" onclick="openAddModal('book')"
+          class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 transition cursor-pointer">
+          + Add Item
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+
+    <!-- Suggested for This Week (Top 10 Longest Unposted) -->
+    <section aria-labelledby="suggestions-heading" class="bg-white border border-subtle rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-subtle">
+        <div>
+          <h2 id="suggestions-heading" class="text-lg sm:text-xl font-bold text-ink">Suggested for This Week</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Top 10 longest-unposted active items—choose what you want to feature and log it</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-gray-500">
+          <span>Priority rule:</span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-terracotta-bg text-terracotta-text border border-terracotta-border font-medium">6+ months or Never</span>
+        </div>
+      </div>
+
+      <!-- Suggestion Type Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mt-4 mb-5">
+        <div class="inline-flex rounded-xl bg-gray-100 p-1">
+          <button type="button" id="suggest-tab-book" onclick="setSuggestionGroup('book')"
+            class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-ink">
+            Books (Top 10)
+          </button>
+          <button type="button" id="suggest-tab-bundle_merch" onclick="setSuggestionGroup('bundle_merch')"
+            class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-gray-600 hover:text-ink">
+            Bundles &amp; Merchandise (Top 10)
+          </button>
+        </div>
+        <span id="suggestions-count-label" class="text-xs text-gray-500"></span>
+      </div>
+
+      <!-- Top 10 Suggestions Grid -->
+      <div id="suggestions-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4"></div>
+    </section>
+
+    <!-- Full Catalog & Exposure Table -->
+    <section aria-labelledby="catalog-heading" class="bg-white border border-subtle rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-subtle">
+        <div>
+          <h2 id="catalog-heading" class="text-lg sm:text-xl font-bold text-ink">All Items &amp; Wait Durations</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Track how long each book, bundle, or merchandise item has gone unposted, manage sold-out status, and log posts</p>
+        </div>
+
+        <!-- Search & Filters -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <input type="text" id="search-input" oninput="renderApp()" placeholder="Search title or category..."
+            class="px-3 py-1.5 text-xs sm:text-sm bg-gray-50 border border-subtle rounded-lg text-ink placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400/40 w-full sm:w-52" />
+
+          <select id="filter-type" onchange="handleTypeFilterChange()"
+            class="px-3 py-1.5 text-xs sm:text-sm bg-gray-50 border border-subtle rounded-lg text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer">
+            <option value="all">All Types</option>
+            <option value="book">Books</option>
+            <option value="bundle">Bundles</option>
+            <option value="merchandise">Merchandise</option>
+          </select>
+
+          <select id="filter-category" onchange="renderApp()"
+            class="px-3 py-1.5 text-xs sm:text-sm bg-gray-50 border border-subtle rounded-lg text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer">
+            <option value="all">All Categories</option>
+          </select>
+
+          <select id="filter-status" onchange="renderApp()"
+            class="px-3 py-1.5 text-xs sm:text-sm bg-gray-50 border border-subtle rounded-lg text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer">
+            <option value="all">All Statuses</option>
+            <option value="in_rotation">In Rotation (Active)</option>
+            <option value="high">High Priority (6+ Mo / Never)</option>
+            <option value="due">Due Soon (2–6 Mo)</option>
+            <option value="recent">Recently Posted (&lt;2 Mo)</option>
+            <option value="sold_out">Sold Out (Out of Rotation)</option>
+          </select>
+
+          <select id="sort-by" onchange="renderApp()"
+            class="px-3 py-1.5 text-xs sm:text-sm bg-gray-50 border border-subtle rounded-lg text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer">
+            <option value="longest">Sort: Longest Unposted</option>
+            <option value="shortest">Sort: Most Recently Posted</option>
+            <option value="posts_asc">Sort: Fewest Posts</option>
+            <option value="posts_desc">Sort: Most Posts</option>
+            <option value="title_asc">Sort: Title (A–Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Table Wrapper -->
+      <div class="overflow-x-auto mt-4">
+        <table class="min-w-full divide-y divide-subtle text-left">
+          <thead>
+            <tr class="text-xs font-semibold uppercase tracking-wider text-gray-500 bg-gray-50/80">
+              <th class="py-3 px-4 rounded-tl-lg">Item &amp; Category</th>
+              <th class="py-3 px-4">Priority / Rotation</th>
+              <th class="py-3 px-4">Last Posted</th>
+              <th class="py-3 px-4">Time Unposted</th>
+              <th class="py-3 px-4 text-center">Posts Logged</th>
+              <th class="py-3 px-4 text-right rounded-tr-lg">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-tbody" class="divide-y divide-subtle text-sm bg-white"></tbody>
+        </table>
+      </div>
+
+      <div id="empty-catalog-state" class="hidden text-center py-12">
+        <p class="text-sm font-medium text-gray-700">No items match your current filter.</p>
+        <p class="text-xs text-gray-500 mt-1">Try clearing your search or adding a new book, bundle, or merchandise item.</p>
+      </div>
+    </section>
+
+    <!-- Recent Post Activity Log -->
+    <section aria-labelledby="activity-heading" class="bg-white border border-subtle rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-subtle">
+        <div>
+          <h2 id="activity-heading" class="text-base sm:text-lg font-bold text-ink">Recent Post History</h2>
+          <p class="text-xs text-gray-500">Continuous record of social posts you have logged for future rotation suggestions</p>
+        </div>
+        <button type="button" onclick="clearFilters()" class="text-xs font-medium text-gray-600 hover:text-ink underline cursor-pointer">
+          Reset Filters
+        </button>
+      </div>
+      <div id="recent-activity-list" class="divide-y divide-subtle mt-2 text-xs sm:text-sm"></div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-subtle bg-white mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-500">
+      <div class="flex flex-wrap items-center gap-2">
+        <span>Book Social Scheduler</span>
+        <span>&bull;</span>
+        <span id="cloud-sync-status" class="font-medium text-gray-600">Connecting cloud sync...</span>
+      </div>
+      <span>Priority threshold: 6 months (180+ days) unposted</span>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: LOG POST FOR THIS WEEK                                       -->
+  <!-- ===================================================================== -->
+  <div id="log-post-modal" class="fixed inset-0 z-40 hidden bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white border border-subtle rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-ink">Log Social Post</h3>
+          <p id="log-post-book-title" class="text-sm font-medium text-gray-600 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeLogPostModal()" class="text-gray-400 hover:text-gray-700 text-lg leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <form id="log-post-form" onsubmit="handleLogPostSubmit(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="log-post-book-id" />
+
+        <div>
+          <label for="log-post-date" class="block text-xs font-semibold text-gray-700 mb-1">Date Posted</label>
+          <input type="date" id="log-post-date" required
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+        </div>
+
+        <div>
+          <label for="log-platform" class="block text-xs font-semibold text-gray-700 mb-1">Channel / Platform <span class="font-normal text-gray-400">(optional)</span></label>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            <button type="button" onclick="setPlatformTag('Instagram')" class="px-2.5 py-1 rounded-md text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer">Instagram</button>
+            <button type="button" onclick="setPlatformTag('Facebook')" class="px-2.5 py-1 rounded-md text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer">Facebook</button>
+            <button type="button" onclick="setPlatformTag('Threads / X')" class="px-2.5 py-1 rounded-md text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer">Threads / X</button>
+            <button type="button" onclick="setPlatformTag('Newsletter')" class="px-2.5 py-1 rounded-md text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer">Newsletter</button>
+          </div>
+          <input type="text" id="log-platform" placeholder="e.g., Instagram Carousel, Facebook..."
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+        </div>
+
+        <div>
+          <label for="log-note" class="block text-xs font-semibold text-gray-700 mb-1">Note <span class="font-normal text-gray-400">(optional)</span></label>
+          <input type="text" id="log-note" placeholder="e.g., Spread preview, reprint spotlight..."
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeLogPostModal()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-gray-600 hover:bg-gray-100 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">Save Post</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: ADD ITEM (SINGLE OR BULK PASTE)                              -->
+  <!-- ===================================================================== -->
+  <div id="add-book-modal" class="fixed inset-0 z-40 hidden bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white border border-subtle rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-ink">Add Item to Catalog</h3>
+          <p class="text-xs text-gray-500 mt-0.5">Add a single book, bundle, or merchandise item, or paste a list</p>
+        </div>
+        <button type="button" onclick="closeAddModal()" class="text-gray-400 hover:text-gray-700 text-lg leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl mt-4">
+        <button type="button" id="tab-single-add" onclick="switchAddTab('single')"
+          class="py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white text-ink cursor-pointer">Single Item</button>
+        <button type="button" id="tab-bulk-add" onclick="switchAddTab('bulk')"
+          class="py-1.5 text-xs sm:text-sm font-medium rounded-lg text-gray-600 hover:text-ink cursor-pointer">Bulk Paste List</button>
+      </div>
+
+      <!-- Single Item Form -->
+      <form id="single-book-form" onsubmit="handleSingleAddSubmit(event)" class="mt-4 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="new-item-type" class="block text-xs font-semibold text-gray-700 mb-1">Item Type</label>
+            <select id="new-item-type" onchange="populateCategoryDropdown('new-item-category', this.value)"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer">
+              <option value="book">Book</option>
+              <option value="bundle">Bundle</option>
+              <option value="merchandise">Merchandise</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="new-item-category" class="block text-xs font-semibold text-gray-700">Category</label>
+              <button type="button" onclick="openCategoryModal()" class="text-[11px] font-medium text-gray-600 hover:text-ink underline cursor-pointer">Edit list</button>
+            </div>
+            <select id="new-item-category"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer"></select>
+          </div>
+        </div>
+
+        <div>
+          <label for="new-book-title" class="block text-xs font-semibold text-gray-700 mb-1">Title / Name <span class="text-terracotta-text">*</span></label>
+          <input type="text" id="new-book-title" required placeholder="e.g., Typography in Everyday Streets"
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+        </div>
+
+        <div>
+          <label for="new-book-last-posted" class="block text-xs font-semibold text-gray-700 mb-1">Last Posted Month &amp; Year <span class="font-normal text-gray-400">(optional — leave blank if never posted)</span></label>
+          <input type="month" id="new-book-last-posted"
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+        </div>
+
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-gray-50 border border-subtle cursor-pointer">
+          <input type="checkbox" id="new-item-sold-out" class="rounded border-gray-300 text-ink focus:ring-gray-400/40 cursor-pointer" />
+          <div>
+            <span class="text-xs sm:text-sm font-semibold text-ink block">Mark as Sold Out (Remove from Rotation)</span>
+            <span class="text-xs text-gray-500">Sold-out items won't appear in weekly suggestions until reprinted and added back.</span>
+          </div>
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-gray-600 hover:bg-gray-100 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">Add to Catalog</button>
+        </div>
+      </form>
+
+      <!-- Bulk Paste Form -->
+      <form id="bulk-book-form" onsubmit="handleBulkAddSubmit(event)" class="mt-4 space-y-4 hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="bulk-item-type" class="block text-xs font-semibold text-gray-700 mb-1">Item Type for Pasted List</label>
+            <select id="bulk-item-type" onchange="populateCategoryDropdown('bulk-item-category', this.value)"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer">
+              <option value="book">Book</option>
+              <option value="bundle">Bundle</option>
+              <option value="merchandise">Merchandise</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="bulk-item-category" class="block text-xs font-semibold text-gray-700">Default Category</label>
+              <button type="button" onclick="openCategoryModal()" class="text-[11px] font-medium text-gray-600 hover:text-ink underline cursor-pointer">Edit list</button>
+            </div>
+            <select id="bulk-item-category"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer"></select>
+          </div>
+        </div>
+
+        <div>
+          <label for="bulk-titles-textarea" class="block text-xs font-semibold text-gray-700 mb-1">
+            Paste Titles (one per line; optional <code class="text-xs bg-gray-100 px-1 rounded">| YYYY-MM</code>)
+          </label>
+          <textarea id="bulk-titles-textarea" rows="6" required
+            placeholder="Modernist Grid Systems | 2026-04&#10;Tokyo Architecture Walk&#10;Botanical Sketchbook | 2026-08"
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40"></textarea>
+        </div>
+
+        <div>
+          <label for="bulk-default-date" class="block text-xs font-semibold text-gray-700 mb-1">Fallback Last Posted Month &amp; Year <span class="font-normal text-gray-400">(if no YYYY-MM on line; blank = never posted)</span></label>
+          <input type="month" id="bulk-default-date"
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-gray-600 hover:bg-gray-100 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">Import Items</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: EDIT ITEM & POST HISTORY                                     -->
+  <!-- ===================================================================== -->
+  <div id="history-modal" class="fixed inset-0 z-40 hidden bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white border border-subtle rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-subtle">
+        <div>
+          <h3 class="text-lg font-bold text-ink">Edit Item &amp; Post History</h3>
+          <p class="text-xs text-gray-500 mt-0.5">Update details, sold-out rotation status, or edit/remove logged post dates</p>
+        </div>
+        <button type="button" onclick="closeHistoryModal()" class="text-gray-400 hover:text-gray-700 text-lg leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <form id="edit-book-form" onsubmit="handleEditBookSubmit(event)" class="mt-4 space-y-3">
+        <input type="hidden" id="edit-book-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-item-type" class="block text-xs font-semibold text-gray-700 mb-1">Type</label>
+            <select id="edit-item-type" onchange="populateCategoryDropdown('edit-item-category', this.value)"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer">
+              <option value="book">Book</option>
+              <option value="bundle">Bundle</option>
+              <option value="merchandise">Merchandise</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="edit-item-category" class="block text-xs font-semibold text-gray-700">Category</label>
+              <button type="button" onclick="openCategoryModal()" class="text-[11px] font-medium text-gray-600 hover:text-ink underline cursor-pointer">Edit list</button>
+            </div>
+            <select id="edit-item-category"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40 cursor-pointer"></select>
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-book-title" class="block text-xs font-semibold text-gray-700 mb-1">Title / Name</label>
+          <input type="text" id="edit-book-title" required
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+        </div>
+
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-gray-50 border border-subtle cursor-pointer">
+          <input type="checkbox" id="edit-item-sold-out" class="rounded border-gray-300 text-ink focus:ring-gray-400/40 cursor-pointer" />
+          <div>
+            <span class="text-xs sm:text-sm font-semibold text-ink block">Sold Out (Remove from Rotation)</span>
+            <span class="text-xs text-gray-500">Uncheck when reprinted to add this item back into weekly suggestions.</span>
+          </div>
+        </label>
+
+        <div class="flex items-center justify-between pt-1">
+          <button type="button" onclick="deleteCurrentBook()" class="text-xs font-semibold text-terracotta-text hover:underline cursor-pointer">
+            Delete Item
+          </button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">
+            Save Changes
+          </button>
+        </div>
+      </form>
+
+      <!-- Logged Posts List -->
+      <div class="mt-6 pt-4 border-t border-subtle">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2.5">Recorded Post Dates</h4>
+        <div id="book-history-list" class="space-y-2 max-h-60 overflow-y-auto divide-y divide-subtle border border-subtle rounded-xl"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: MANAGE CATEGORIES                                            -->
+  <!-- ===================================================================== -->
+  <div id="category-modal" class="fixed inset-0 z-40 hidden bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white border border-subtle rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-subtle">
+        <div>
+          <h3 class="text-lg font-bold text-ink">Manage Category Dropdowns</h3>
+          <p class="text-xs text-gray-500 mt-0.5">Add, rename, or remove categories for Books, Bundles, and Merchandise</p>
+        </div>
+        <button type="button" onclick="closeCategoryModal()" class="text-gray-400 hover:text-gray-700 text-lg leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div class="mt-4">
+        <div class="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-xl">
+          <button type="button" id="cat-tab-book" onclick="setActiveCategoryType('book')"
+            class="py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white text-ink cursor-pointer">Books</button>
+          <button type="button" id="cat-tab-bundle" onclick="setActiveCategoryType('bundle')"
+            class="py-1.5 text-xs sm:text-sm font-medium rounded-lg text-gray-600 hover:text-ink cursor-pointer">Bundles</button>
+          <button type="button" id="cat-tab-merchandise" onclick="setActiveCategoryType('merchandise')"
+            class="py-1.5 text-xs sm:text-sm font-medium rounded-lg text-gray-600 hover:text-ink cursor-pointer">Merchandise</button>
+        </div>
+
+        <form onsubmit="handleAddCategorySubmit(event)" class="mt-4 flex items-center gap-2">
+          <input type="text" id="new-category-name" required placeholder="New category name..."
+            class="flex-1 px-3 py-2 text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">
+            Add
+          </button>
+        </form>
+
+        <div id="category-list-container" class="mt-4 divide-y divide-subtle border border-subtle rounded-xl overflow-hidden"></div>
+      </div>
+
+      <div class="flex justify-end pt-4 mt-4 border-t border-subtle">
+        <button type="button" onclick="closeCategoryModal()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: EXPORT / IMPORT BACKUP                                       -->
+  <!-- ===================================================================== -->
+  <div id="backup-modal" class="fixed inset-0 z-40 hidden bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white border border-subtle rounded-2xl max-w-lg w-full p-6 shadow-xl">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-subtle">
+        <div>
+          <h3 class="text-lg font-bold text-ink">Export &amp; Import Catalog Data</h3>
+          <p class="text-xs text-gray-500 mt-0.5">Back up your catalog and post history or transfer it to another browser</p>
+        </div>
+        <button type="button" onclick="closeBackupModal()" class="text-gray-400 hover:text-gray-700 text-lg leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div class="mt-4 space-y-4 text-xs sm:text-sm">
+        <div class="p-4 rounded-xl bg-gray-50 border border-subtle space-y-2">
+          <p class="font-semibold text-ink">1. Download Backup</p>
+          <p class="text-xs text-gray-500">Save a full JSON snapshot or a spreadsheet-friendly CSV report.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="exportJSON()" class="px-3.5 py-1.5 rounded-lg bg-ink text-white font-semibold hover:bg-gray-800 cursor-pointer">Download JSON</button>
+            <button type="button" onclick="exportCSV()" class="px-3.5 py-1.5 rounded-lg bg-white border border-subtle text-gray-700 font-medium hover:bg-gray-100 cursor-pointer">Download CSV</button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-gray-50 border border-subtle space-y-2">
+          <p class="font-semibold text-ink">2. Restore from JSON Backup</p>
+          <p class="text-xs text-gray-500">Select a previously exported <code class="bg-white px-1 rounded border border-subtle">.json</code> file to restore your items and post history.</p>
+          <input type="file" id="import-json-file" accept=".json,application/json" onchange="handleImportJSON(event)"
+            class="block w-full text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-subtle file:text-xs file:font-semibold file:bg-white file:text-ink hover:file:bg-gray-100 cursor-pointer" />
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-4 mt-4 border-t border-subtle">
+        <button type="button" onclick="closeBackupModal()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-ink text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // DATA & STATE MANAGEMENT (CLOUD + LOCAL FALLBACK)
+    // =========================================================================
+    const STORAGE_KEY = 'book_social_scheduler_v2';
+    const PRIORITY_THRESHOLD_DAYS = 180; // 6 months (180+ days)
+    const DUE_SOON_THRESHOLD_DAYS = 60;  // 2 months (60-179 days)
+
+    const DEFAULT_CATEGORIES = {
+      book: ['Design', 'Illustration', 'Citix'],
+      bundle: ['Bundles'],
+      merchandise: ['Merchandise']
+    };
+
+    const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'default-app-id';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudDocRef = null;
+    let unsubscribeCloud = null;
+    let isApplyingCloudSnapshot = false;
+    let cloudSaveTimer = null;
+
+    let activeSuggestionGroup = 'book';
+    let activeCategoryModalType = 'book';
+    let appState = loadLocalState();
+
+    function setCloudStatus(text, tone = 'neutral') {
+      const el = document.getElementById('cloud-sync-status');
+      if (!el) return;
+      el.textContent = text;
+      el.className = tone === 'ok'
+        ? 'font-medium text-sage-text'
+        : tone === 'warn'
+          ? 'font-medium text-amber-text'
+          : 'font-medium text-gray-600';
+    }
+
+    function daysAgoISO(days) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - days);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function normalizeMonthInputToDate(monthStr) {
+      if (!monthStr) return null;
+      const match = /^(\d{4})-(\d{2})$/.exec(monthStr.trim());
+      if (!match) return null;
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      if (month < 1 || month > 12) return null;
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      const candidate = new Date(year, month - 1, 15, 12, 0, 0);
+      const chosen = candidate > today ? today : candidate;
+      const yyyy = chosen.getFullYear();
+      const mm = String(chosen.getMonth() + 1).padStart(2, '0');
+      const dd = String(chosen.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getDefaultState() {
+      return {
+        categories: {
+          book: [...DEFAULT_CATEGORIES.book],
+          bundle: [...DEFAULT_CATEGORIES.bundle],
+          merchandise: [...DEFAULT_CATEGORIES.merchandise]
+        },
+        books: [
+          {
+            id: 'bk-1',
+            type: 'book',
+            title: 'Form & Counterform: Editorial Grids',
+            category: 'Design',
+            soldOut: false,
+            posts: [
+              { id: 'p-100', date: daysAgoISO(245), platform: 'Instagram', note: 'Grid layout breakdown' }
+            ]
+          },
+          {
+            id: 'bk-2',
+            type: 'book',
+            title: 'Citix 60: Hong Kong',
+            category: 'Citix',
+            soldOut: false,
+            posts: []
+          },
+          {
+            id: 'bk-3',
+            type: 'book',
+            title: 'Botanical Monographs: Pressed Flora',
+            category: 'Illustration',
+            soldOut: false,
+            posts: [
+              { id: 'p-102', date: daysAgoISO(195), platform: 'Instagram', note: 'Detail close-up spread' }
+            ]
+          },
+          {
+            id: 'bk-4',
+            type: 'book',
+            title: 'Wayfinding & Public Signage',
+            category: 'Design',
+            soldOut: false,
+            posts: [
+              { id: 'p-103', date: daysAgoISO(110), platform: 'Facebook', note: 'Transit signage feature' }
+            ]
+          },
+          {
+            id: 'bk-5',
+            type: 'book',
+            title: 'Quiet Corners: Illustrated Notebooks',
+            category: 'Illustration',
+            soldOut: false,
+            posts: [
+              { id: 'p-104', date: daysAgoISO(24), platform: 'Instagram', note: 'New week feature' }
+            ]
+          },
+          {
+            id: 'bm-1',
+            type: 'bundle',
+            title: 'Citix City Guides Trio Bundle',
+            category: 'Bundles',
+            soldOut: false,
+            posts: []
+          },
+          {
+            id: 'bm-2',
+            type: 'merchandise',
+            title: 'Canvas Book Tote — Studio Edition',
+            category: 'Merchandise',
+            soldOut: false,
+            posts: [
+              { id: 'p-201', date: daysAgoISO(210), platform: 'Newsletter', note: 'Seasonal tote feature' }
+            ]
+          },
+          {
+            id: 'bm-3',
+            type: 'bundle',
+            title: 'Design & Illustration Starter Set',
+            category: 'Bundles',
+            soldOut: false,
+            posts: [
+              { id: 'p-202', date: daysAgoISO(186), platform: 'Instagram', note: 'Bundle spotlight' }
+            ]
+          },
+          {
+            id: 'bm-4',
+            type: 'merchandise',
+            title: 'Brass Page Anchor & Bookmark Set',
+            category: 'Merchandise',
+            soldOut: false,
+            posts: [
+              { id: 'p-203', date: daysAgoISO(72), platform: 'Instagram', note: 'Desk detail post' }
+            ]
+          },
+          {
+            id: 'bm-5',
+            type: 'merchandise',
+            title: 'Risograph Postcard Pack (12 Prints)',
+            category: 'Merchandise',
+            soldOut: false,
+            posts: [
+              { id: 'p-204', date: daysAgoISO(18), platform: 'Facebook', note: 'Print pack post' }
+            ]
+          }
+        ]
+      };
+    }
+
+    function normalizeStatePayload(parsed) {
+      if (!parsed || !Array.isArray(parsed.books)) return null;
+      const cats = parsed.categories || {};
+      const normalizedCategories = {
+        book: Array.isArray(cats.book) && cats.book.length ? [...cats.book] : [...DEFAULT_CATEGORIES.book],
+        bundle: Array.isArray(cats.bundle) && cats.bundle.length ? [...cats.bundle] : [...DEFAULT_CATEGORIES.bundle],
+        merchandise: Array.isArray(cats.merchandise) && cats.merchandise.length ? [...cats.merchandise] : [...DEFAULT_CATEGORIES.merchandise]
+      };
+
+      const normalizedBooks = parsed.books.map(b => {
+        const type = ['book', 'bundle', 'merchandise'].includes(b.type) ? b.type : 'book';
+        const fallbackCat = normalizedCategories[type][0] || 'General';
+        return {
+          ...b,
+          type,
+          category: b.category && String(b.category).trim() ? String(b.category).trim() : fallbackCat,
+          soldOut: Boolean(b.soldOut),
+          posts: Array.isArray(b.posts) ? b.posts : []
+        };
+      });
+
+      return {
+        categories: normalizedCategories,
+        books: normalizedBooks
+      };
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        return normalizeStatePayload(parsed) || getDefaultState();
+      } catch (err) {
+        console.error('Failed to load local state:', err);
+        return getDefaultState();
+      }
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        // Sandboxed iframes (like Google Sites) may block localStorage; cloud sync handles persistence.
+        console.warn('Local storage unavailable:', err);
+      }
+    }
+
+    async function writeCloudStateNow() {
+      if (!currentUser || !cloudDocRef || !db) {
+        saveLocalState();
+        return;
+      }
+      try {
+        setCloudStatus('Saving to cloud...', 'neutral');
+        await setDoc(cloudDocRef, {
+          categories: appState.categories,
+          books: appState.books,
+          updatedAt: new Date().toISOString()
+        });
+        setCloudStatus('Saved to cloud', 'ok');
+      } catch (err) {
+        console.error('Cloud save error:', err);
+        setCloudStatus('Saved in this browser only', 'warn');
+        showToast('Saved in this browser — export JSON to back up');
+      }
+    }
+
+    function scheduleCloudSave() {
+      saveLocalState();
+      if (!currentUser || !cloudDocRef) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => {
+        writeCloudStateNow();
+      }, 250);
+    }
+
+    function saveState() {
+      saveLocalState();
+      if (currentUser && cloudDocRef && !isApplyingCloudSnapshot) {
+        scheduleCloudSave();
+      }
+    }
+
+    async function initCloudSync() {
+      if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+        setCloudStatus('Saved in this browser (use Export JSON for backup)', 'neutral');
+        return;
+      }
+
+      try {
+        const firebaseConfig = typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+
+        const firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          setCloudStatus('Local browser storage', 'warn');
+          return;
+        }
+
+        // Shared public workspace collection path so changes persist across reloads/embeds
+        cloudDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'scheduler_catalogs', 'main');
+
+        const existingSnap = await getDoc(cloudDocRef);
+        if (!existingSnap.exists()) {
+          await setDoc(cloudDocRef, {
+            categories: appState.categories,
+            books: appState.books,
+            updatedAt: new Date().toISOString()
+          });
+        }
+
+        if (unsubscribeCloud) {
+          unsubscribeCloud();
+        }
+
+        unsubscribeCloud = onSnapshot(
+          cloudDocRef,
+          (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            const normalized = normalizeStatePayload(data);
+            if (!normalized) return;
+
+            isApplyingCloudSnapshot = true;
+            appState = normalized;
+            saveLocalState();
+            const filterTypeVal = document.getElementById('filter-type')?.value || 'all';
+            const filterCatVal = document.getElementById('filter-category')?.value || 'all';
+            populateCategoryDropdown('filter-category', filterTypeVal, filterCatVal, true);
+            renderApp();
+            isApplyingCloudSnapshot = false;
+            setCloudStatus('Synced with cloud', 'ok');
+          },
+          (err) => {
+            console.error('Cloud listener error:', err);
+            setCloudStatus('Cloud sync paused (local mode)', 'warn');
+          }
+        );
+      } catch (err) {
+        console.error('Failed to initialize cloud sync:', err);
+        setCloudStatus('Local browser storage', 'warn');
+      }
+    }
+
+    // =========================================================================
+    // DATE & PRIORITY CALCULATIONS
+    // =========================================================================
+    function getLastPostDate(book) {
+      if (!book.posts || book.posts.length === 0) return null;
+      const sorted = [...book.posts].sort((a, b) => b.date.localeCompare(a.date));
+      return sorted[0].date;
+    }
+
+    function getDaysSinceLastPost(book) {
+      const lastDateStr = getLastPostDate(book);
+      if (!lastDateStr) return Infinity;
+      const [y, m, d] = lastDateStr.split('-').map(Number);
+      const lastDate = new Date(y, m - 1, d);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffMs = today - lastDate;
+      return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+    }
+
+    function formatDuration(days) {
+      if (!Number.isFinite(days)) return 'Never posted';
+      if (days === 0) return 'Posted today';
+      if (days === 1) return '1 day';
+      if (days < 30) return `${days} days`;
+      const months = Math.floor(days / 30);
+      const remDays = days % 30;
+      if (months === 1) {
+        return remDays > 0 ? `1 mo, ${remDays}d` : '1 month';
+      }
+      return remDays > 0 ? `${months} mos, ${remDays}d` : `${months} months`;
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '—';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      if (!y || !m || !d) return dateStr;
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function getPriorityMeta(book, days) {
+      if (book.soldOut) {
+        return {
+          tier: 'sold_out',
+          label: 'Sold Out (Out of Rotation)',
+          badgeClass: 'bg-gray-100 text-gray-600 border-gray-300',
+          dotClass: 'bg-gray-400'
+        };
+      }
+      if (!Number.isFinite(days)) {
+        return {
+          tier: 'high',
+          label: 'High Priority (Never Posted)',
+          badgeClass: 'bg-terracotta-bg text-terracotta-text border-terracotta-border',
+          dotClass: 'bg-terracotta-dot'
+        };
+      }
+      if (days >= PRIORITY_THRESHOLD_DAYS) {
+        return {
+          tier: 'high',
+          label: 'High Priority (6+ Mo)',
+          badgeClass: 'bg-terracotta-bg text-terracotta-text border-terracotta-border',
+          dotClass: 'bg-terracotta-dot'
+        };
+      }
+      if (days >= DUE_SOON_THRESHOLD_DAYS) {
+        return {
+          tier: 'due',
+          label: 'Due Soon (2–6 Mo)',
+          badgeClass: 'bg-amber-bg text-amber-text border-amber-border',
+          dotClass: 'bg-amber-dot'
+        };
+      }
+      return {
+        tier: 'recent',
+        label: 'Recently Posted',
+        badgeClass: 'bg-sage-bg text-sage-text border-sage-border',
+        dotClass: 'bg-sage-dot'
+      };
+    }
+
+    function getTypeLabel(type) {
+      if (type === 'bundle') return 'Bundle';
+      if (type === 'merchandise') return 'Merchandise';
+      return 'Book';
+    }
+
+    function getSortedActiveByLongestWait(books) {
+      return books
+        .filter(b => !b.soldOut)
+        .map(b => ({ book: b, days: getDaysSinceLastPost(b), lastDate: getLastPostDate(b) }))
+        .sort((a, b) => {
+          if (!Number.isFinite(a.days) && !Number.isFinite(b.days)) {
+            return (a.book.posts?.length || 0) - (b.book.posts?.length || 0) || a.book.title.localeCompare(b.book.title);
+          }
+          if (!Number.isFinite(a.days)) return -1;
+          if (!Number.isFinite(b.days)) return 1;
+          if (b.days !== a.days) return b.days - a.days;
+          return (a.book.posts?.length || 0) - (b.book.posts?.length || 0);
+        });
+    }
+
+    // =========================================================================
+    // CATEGORY DROPDOWN HELPERS
+    // =========================================================================
+    function populateCategoryDropdown(selectId, itemType, selectedValue = null, includeAllOption = false) {
+      const selectEl = document.getElementById(selectId);
+      if (!selectEl) return;
+
+      let options = [];
+      if (itemType === 'all') {
+        const set = new Set([
+          ...appState.categories.book,
+          ...appState.categories.bundle,
+          ...appState.categories.merchandise
+        ]);
+        options = Array.from(set);
+      } else {
+        options = [...(appState.categories[itemType] || [])];
+      }
+
+      if (selectedValue && !options.includes(selectedValue)) {
+        options.unshift(selectedValue);
+      }
+
+      const prefix = includeAllOption ? `<option value="all">All Categories</option>` : '';
+      selectEl.innerHTML = prefix + options.map(cat =>
+        `<option value="${escapeHTML(cat)}">${escapeHTML(cat)}</option>`
+      ).join('');
+
+      if (selectedValue) {
+        selectEl.value = selectedValue;
+      } else if (includeAllOption) {
+        selectEl.value = 'all';
+      } else if (options.length > 0) {
+        selectEl.value = options[0];
+      }
+    }
+
+    function handleTypeFilterChange() {
+      const typeVal = document.getElementById('filter-type').value;
+      populateCategoryDropdown('filter-category', typeVal, 'all', true);
+      renderApp();
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function setSuggestionGroup(group) {
+      activeSuggestionGroup = group;
+      const bookTab = document.getElementById('suggest-tab-book');
+      const bmTab = document.getElementById('suggest-tab-bundle_merch');
+      if (group === 'book') {
+        bookTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-ink';
+        bmTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-gray-600 hover:text-ink';
+      } else {
+        bmTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-ink';
+        bookTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-gray-600 hover:text-ink';
+      }
+      renderSuggestions();
+    }
+
+    function renderApp() {
+      renderSuggestions();
+      renderCatalogTable();
+      renderRecentActivity();
+    }
+
+    function renderSuggestions() {
+      const grid = document.getElementById('suggestions-grid');
+      const countLabel = document.getElementById('suggestions-count-label');
+
+      const pool = activeSuggestionGroup === 'book'
+        ? appState.books.filter(b => b.type === 'book')
+        : appState.books.filter(b => b.type === 'bundle' || b.type === 'merchandise');
+
+      const ranked = getSortedActiveByLongestWait(pool);
+      const top10 = ranked.slice(0, 10);
+
+      const groupName = activeSuggestionGroup === 'book' ? 'books' : 'bundles & merchandise';
+      countLabel.textContent = `Showing top ${top10.length} of ${ranked.length} active ${groupName}`;
+
+      if (top10.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-8 px-4 rounded-xl bg-gray-50 border border-subtle">
+            <p class="text-sm font-medium text-gray-700">No active ${groupName} in rotation.</p>
+            <p class="text-xs text-gray-500 mt-1">Add items or restore a sold-out item when reprinted.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = top10.map(({ book, days, lastDate }, idx) => {
+        const meta = getPriorityMeta(book, days);
+        return `
+          <article class="flex flex-col justify-between rounded-xl border border-subtle bg-gray-50/60 hover:bg-white p-4 transition">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold text-gray-500">#${idx + 1}</span>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}">
+                  <span class="w-1.5 h-1.5 rounded-full ${meta.dotClass}"></span>
+                  ${meta.label}
+                </span>
+              </div>
+              <h3 class="text-sm font-bold text-ink leading-snug line-clamp-2">${escapeHTML(book.title)}</h3>
+              <p class="text-xs text-gray-500 mt-1">${escapeHTML(getTypeLabel(book.type))} &bull; ${escapeHTML(book.category)}</p>
+              <div class="mt-3 pt-2.5 border-t border-subtle text-xs space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-gray-500">Unposted:</span>
+                  <span class="font-semibold text-ink">${escapeHTML(formatDuration(days))}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-500">Last post:</span>
+                  <span class="text-gray-700">${lastDate ? formatShortDate(lastDate) : 'Never'}</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="openLogPostModal('${book.id}')"
+              class="mt-4 w-full py-2 px-3 rounded-lg text-xs font-semibold bg-ink text-white hover:bg-gray-800 transition cursor-pointer">
+              Log Post
+            </button>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderCatalogTable() {
+      const tbody = document.getElementById('catalog-tbody');
+      const emptyState = document.getElementById('empty-catalog-state');
+
+      const searchQuery = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('filter-type').value;
+      const categoryFilter = document.getElementById('filter-category').value;
+      const statusFilter = document.getElementById('filter-status').value;
+      const sortBy = document.getElementById('sort-by').value;
+
+      let rows = appState.books.map(book => {
+        const days = getDaysSinceLastPost(book);
+        const lastDate = getLastPostDate(book);
+        const meta = getPriorityMeta(book, days);
+        return { book, days, lastDate, meta };
+      });
+
+      if (searchQuery) {
+        rows = rows.filter(({ book }) =>
+          book.title.toLowerCase().includes(searchQuery) ||
+          book.category.toLowerCase().includes(searchQuery) ||
+          getTypeLabel(book.type).toLowerCase().includes(searchQuery)
+        );
+      }
+
+      if (typeFilter !== 'all') {
+        rows = rows.filter(({ book }) => book.type === typeFilter);
+      }
+
+      if (categoryFilter !== 'all') {
+        rows = rows.filter(({ book }) => book.category === categoryFilter);
+      }
+
+      if (statusFilter === 'in_rotation') {
+        rows = rows.filter(({ book }) => !book.soldOut);
+      } else if (statusFilter === 'sold_out') {
+        rows = rows.filter(({ book }) => book.soldOut);
+      } else if (statusFilter !== 'all') {
+        rows = rows.filter(({ book, meta }) => !book.soldOut && meta.tier === statusFilter);
+      }
+
+      rows.sort((a, b) => {
+        if (sortBy === 'longest') {
+          if (a.book.soldOut !== b.book.soldOut) return a.book.soldOut ? 1 : -1;
+          if (!Number.isFinite(a.days) && !Number.isFinite(b.days)) return a.book.title.localeCompare(b.book.title);
+          if (!Number.isFinite(a.days)) return -1;
+          if (!Number.isFinite(b.days)) return 1;
+          return b.days - a.days;
+        }
+        if (sortBy === 'shortest') {
+          if (!Number.isFinite(a.days) && !Number.isFinite(b.days)) return 0;
+          if (!Number.isFinite(a.days)) return 1;
+          if (!Number.isFinite(b.days)) return -1;
+          return a.days - b.days;
+        }
+        if (sortBy === 'posts_asc') {
+          return (a.book.posts?.length || 0) - (b.book.posts?.length || 0);
+        }
+        if (sortBy === 'posts_desc') {
+          return (b.book.posts?.length || 0) - (a.book.posts?.length || 0);
+        }
+        if (sortBy === 'title_asc') {
+          return a.book.title.localeCompare(b.book.title);
+        }
+        return 0;
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      tbody.innerHTML = rows.map(({ book, days, lastDate, meta }) => {
+        const postCount = book.posts?.length || 0;
+        const soldOutBtn = book.soldOut
+          ? `<button type="button" onclick="toggleSoldOut('${book.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sage-bg text-sage-text border border-sage-border hover:opacity-90 cursor-pointer">Reprint / Add Back</button>`
+          : `<button type="button" onclick="toggleSoldOut('${book.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-subtle text-gray-700 hover:bg-gray-50 cursor-pointer">Sold Out</button>`;
+
+        return `
+          <tr class="${book.soldOut ? 'bg-gray-50/70 text-gray-500' : 'hover:bg-gray-50/60'} transition">
+            <td class="py-3.5 px-4">
+              <div class="font-semibold ${book.soldOut ? 'text-gray-600' : 'text-ink'}">${escapeHTML(book.title)}</div>
+              <div class="text-xs text-gray-500 mt-0.5">${escapeHTML(getTypeLabel(book.type))} &bull; ${escapeHTML(book.category)}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${meta.badgeClass}">
+                <span class="w-1.5 h-1.5 rounded-full ${meta.dotClass}"></span>
+                ${meta.label}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-xs sm:text-sm">
+              ${lastDate ? formatShortDate(lastDate) : '<span class="text-gray-400">Never</span>'}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-xs sm:text-sm font-medium">
+              ${book.soldOut ? '<span class="text-gray-400">Paused (Sold Out)</span>' : escapeHTML(formatDuration(days))}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-center text-xs sm:text-sm font-semibold">
+              ${postCount}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-right">
+              <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                ${!book.soldOut ? `<button type="button" onclick="openLogPostModal('${book.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">Log Post</button>` : ''}
+                ${soldOutBtn}
+                <button type="button" onclick="openHistoryModal('${book.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-subtle text-gray-700 hover:bg-gray-50 cursor-pointer">History / Edit</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderRecentActivity() {
+      const container = document.getElementById('recent-activity-list');
+      const allPosts = [];
+
+      appState.books.forEach(book => {
+        (book.posts || []).forEach(post => {
+          allPosts.push({
+            bookId: book.id,
+            bookTitle: book.title,
+            bookCategory: book.category,
+            post
+          });
+        });
+      });
+
+      allPosts.sort((a, b) => b.post.date.localeCompare(a.post.date));
+      const recent = allPosts.slice(0, 8);
+
+      if (recent.length === 0) {
+        container.innerHTML = `<p class="py-6 text-center text-xs text-gray-500">No posts logged yet. Click "Log Post" on any item to start tracking.</p>`;
+        return;
+      }
+
+      container.innerHTML = recent.map(({ bookId, bookTitle, bookCategory, post }) => `
+        <div class="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+          <div>
+            <button type="button" onclick="openHistoryModal('${bookId}')" class="font-semibold text-ink hover:underline text-left cursor-pointer">
+              ${escapeHTML(bookTitle)}
+            </button>
+            <span class="text-xs text-gray-400 ml-1.5">(${escapeHTML(bookCategory)})</span>
+            ${post.platform ? `<span class="ml-2 px-2 py-0.5 rounded-md text-xs bg-gray-100 text-gray-700">${escapeHTML(post.platform)}</span>` : ''}
+            ${post.note ? `<span class="text-xs text-gray-500 ml-2">&mdash; ${escapeHTML(post.note)}</span>` : ''}
+          </div>
+          <span class="text-xs text-gray-500 shrink-0">${formatShortDate(post.date)}</span>
+        </div>
+      `).join('');
+    }
+
+    function clearFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-type').value = 'all';
+      populateCategoryDropdown('filter-category', 'all', 'all', true);
+      document.getElementById('filter-status').value = 'all';
+      document.getElementById('sort-by').value = 'longest';
+      renderApp();
+    }
+
+    // =========================================================================
+    // SOLD OUT / REPRINT ROTATION ACTIONS
+    // =========================================================================
+    function toggleSoldOut(bookId) {
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book) return;
+      book.soldOut = !book.soldOut;
+      saveState();
+      renderApp();
+      if (book.soldOut) {
+        showToast(`"${book.title}" marked Sold Out & removed from rotation`);
+      } else {
+        showToast(`"${book.title}" added back to active rotation`);
+      }
+    }
+
+    // =========================================================================
+    // LOG POST MODAL ACTIONS
+    // =========================================================================
+    function openLogPostModal(bookId) {
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book) return;
+
+      document.getElementById('log-post-book-id').value = book.id;
+      document.getElementById('log-post-book-title').textContent = `${book.title} (${getTypeLabel(book.type)} · ${book.category})`;
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      document.getElementById('log-post-date').value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('log-platform').value = '';
+      document.getElementById('log-note').value = '';
+
+      document.getElementById('log-post-modal').classList.remove('hidden');
+    }
+
+    function closeLogPostModal() {
+      document.getElementById('log-post-modal').classList.add('hidden');
+    }
+
+    function setPlatformTag(name) {
+      document.getElementById('log-platform').value = name;
+      document.getElementById('log-platform').focus();
+    }
+
+    function handleLogPostSubmit(e) {
+      e.preventDefault();
+      const bookId = document.getElementById('log-post-book-id').value;
+      const dateVal = document.getElementById('log-post-date').value;
+      const platformVal = document.getElementById('log-platform').value.trim();
+      const noteVal = document.getElementById('log-note').value.trim();
+
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book || !dateVal) return;
+
+      book.posts = book.posts || [];
+      book.posts.push({
+        id: 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date: dateVal,
+        platform: platformVal,
+        note: noteVal
+      });
+
+      saveState();
+      closeLogPostModal();
+      renderApp();
+      showToast(`Logged post for "${book.title}" on ${formatShortDate(dateVal)}`);
+    }
+
+    // =========================================================================
+    // ADD ITEM MODAL ACTIONS (SINGLE & BULK)
+    // =========================================================================
+    function openAddModal(defaultType = 'book') {
+      switchAddTab('single');
+      document.getElementById('new-item-type').value = defaultType;
+      populateCategoryDropdown('new-item-category', defaultType);
+      document.getElementById('new-book-title').value = '';
+      document.getElementById('new-book-last-posted').value = '';
+      document.getElementById('new-item-sold-out').checked = false;
+
+      document.getElementById('bulk-item-type').value = defaultType;
+      populateCategoryDropdown('bulk-item-category', defaultType);
+      document.getElementById('bulk-titles-textarea').value = '';
+      document.getElementById('bulk-default-date').value = '';
+
+      document.getElementById('add-book-modal').classList.remove('hidden');
+      document.getElementById('new-book-title').focus();
+    }
+
+    function closeAddModal() {
+      document.getElementById('add-book-modal').classList.add('hidden');
+    }
+
+    function switchAddTab(mode) {
+      const singleTab = document.getElementById('tab-single-add');
+      const bulkTab = document.getElementById('tab-bulk-add');
+      const singleForm = document.getElementById('single-book-form');
+      const bulkForm = document.getElementById('bulk-book-form');
+
+      if (mode === 'single') {
+        singleTab.className = 'py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white text-ink cursor-pointer';
+        bulkTab.className = 'py-1.5 text-xs sm:text-sm font-medium rounded-lg text-gray-600 hover:text-ink cursor-pointer';
+        singleForm.classList.remove('hidden');
+        bulkForm.classList.add('hidden');
+      } else {
+        bulkTab.className = 'py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white text-ink cursor-pointer';
+        singleTab.className = 'py-1.5 text-xs sm:text-sm font-medium rounded-lg text-gray-600 hover:text-ink cursor-pointer';
+        bulkForm.classList.remove('hidden');
+        singleForm.classList.add('hidden');
+      }
+    }
+
+    function handleSingleAddSubmit(e) {
+      e.preventDefault();
+      const type = document.getElementById('new-item-type').value;
+      const category = document.getElementById('new-item-category').value || (appState.categories[type]?.[0] || 'General');
+      const title = document.getElementById('new-book-title').value.trim();
+      const lastMonthVal = document.getElementById('new-book-last-posted').value;
+      const soldOut = document.getElementById('new-item-sold-out').checked;
+
+      if (!title) return;
+
+      const normalizedDate = normalizeMonthInputToDate(lastMonthVal);
+      const posts = normalizedDate
+        ? [{ id: 'p-' + Date.now(), date: normalizedDate, platform: '', note: 'Initial last-posted month recorded' }]
+        : [];
+
+      appState.books.push({
+        id: 'itm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        type,
+        title,
+        category,
+        soldOut,
+        posts
+      });
+
+      saveState();
+      closeAddModal();
+      renderApp();
+      showToast(`Added "${title}"`);
+    }
+
+    function handleBulkAddSubmit(e) {
+      e.preventDefault();
+      const type = document.getElementById('bulk-item-type').value;
+      const category = document.getElementById('bulk-item-category').value || (appState.categories[type]?.[0] || 'General');
+      const rawLines = document.getElementById('bulk-titles-textarea').value.split('\n');
+      const fallbackDate = normalizeMonthInputToDate(document.getElementById('bulk-default-date').value);
+
+      let addedCount = 0;
+      rawLines.forEach((line, index) => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+
+        let title = trimmed;
+        let lineDate = fallbackDate;
+
+        if (trimmed.includes('|')) {
+          const parts = trimmed.split('|');
+          title = parts[0].trim();
+          const datePart = (parts[1] || '').trim();
+          const monthMatch = /^(\d{4}-\d{2})/.exec(datePart);
+          const isoMatch = /^(\d{4}-\d{2}-\d{2})$/.exec(datePart);
+          if (monthMatch) {
+            lineDate = normalizeMonthInputToDate(monthMatch[1]) || fallbackDate;
+          } else if (isoMatch) {
+            lineDate = isoMatch[1];
+          }
+        }
+
+        if (!title) return;
+
+        appState.books.push({
+          id: 'itm-' + Date.now() + '-' + index + '-' + Math.random().toString(36).slice(2, 5),
+          type,
+          title,
+          category,
+          soldOut: false,
+          posts: lineDate ? [{ id: 'p-' + Date.now() + '-' + index, date: lineDate, platform: '', note: 'Imported last-posted date' }] : []
+        });
+        addedCount++;
+      });
+
+      if (addedCount === 0) {
+        showToast('Please enter at least one valid title');
+        return;
+      }
+
+      saveState();
+      closeAddModal();
+      renderApp();
+      showToast(`Imported ${addedCount} ${addedCount === 1 ? 'item' : 'items'}`);
+    }
+
+    // =========================================================================
+    // EDIT ITEM & POST HISTORY MODAL
+    // =========================================================================
+    function openHistoryModal(bookId) {
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book) return;
+
+      document.getElementById('edit-book-id').value = book.id;
+      document.getElementById('edit-item-type').value = book.type;
+      populateCategoryDropdown('edit-item-category', book.type, book.category);
+      document.getElementById('edit-book-title').value = book.title;
+      document.getElementById('edit-item-sold-out').checked = Boolean(book.soldOut);
+
+      const posts = [...(book.posts || [])].sort((a, b) => b.date.localeCompare(a.date));
+      const listEl = document.getElementById('book-history-list');
+
+      if (posts.length === 0) {
+        listEl.innerHTML = `<div class="p-4 text-xs text-gray-500 text-center bg-gray-50">Never posted yet.</div>`;
+      } else {
+        listEl.innerHTML = posts.map(p => `
+          <div id="history-post-row-${p.id}" class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs bg-white">
+            <div>
+              <span class="font-semibold text-ink">${formatShortDate(p.date)}</span>
+              ${p.platform ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">${escapeHTML(p.platform)}</span>` : ''}
+              ${p.note ? `<p class="text-gray-500 mt-0.5">${escapeHTML(p.note)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <button type="button" onclick="openEditPostRow('${book.id}', '${p.id}')" class="text-gray-600 hover:text-ink font-medium cursor-pointer">Edit</button>
+              <button type="button" onclick="undoPostLog('${book.id}', '${p.id}')" class="text-terracotta-text hover:underline font-medium cursor-pointer">Remove</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('history-modal').classList.remove('hidden');
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('history-modal').classList.add('hidden');
+    }
+
+    function handleEditBookSubmit(e) {
+      e.preventDefault();
+      const bookId = document.getElementById('edit-book-id').value;
+      const type = document.getElementById('edit-item-type').value;
+      const category = document.getElementById('edit-item-category').value || (appState.categories[type]?.[0] || 'General');
+      const newTitle = document.getElementById('edit-book-title').value.trim();
+      const soldOut = document.getElementById('edit-item-sold-out').checked;
+
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book || !newTitle) return;
+
+      book.type = type;
+      book.category = category;
+      book.title = newTitle;
+      book.soldOut = soldOut;
+
+      saveState();
+      closeHistoryModal();
+      renderApp();
+      showToast('Updated item details');
+    }
+
+    function deleteCurrentBook() {
+      const bookId = document.getElementById('edit-book-id').value;
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book) return;
+
+      appState.books = appState.books.filter(b => b.id !== bookId);
+      saveState();
+      closeHistoryModal();
+      renderApp();
+      showToast(`Deleted "${book.title}"`);
+    }
+
+    function undoPostLog(bookId, postId) {
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book || !book.posts) return;
+      book.posts = book.posts.filter(p => p.id !== postId);
+      saveState();
+      renderApp();
+      if (!document.getElementById('history-modal').classList.contains('hidden')) {
+        openHistoryModal(bookId);
+      }
+      showToast('Post entry removed');
+    }
+
+    function openEditPostRow(bookId, postId) {
+      const book = appState.books.find(b => b.id === bookId);
+      const post = book?.posts?.find(p => p.id === postId);
+      if (!book || !post) return;
+
+      const rowEl = document.getElementById(`history-post-row-${postId}`);
+      if (!rowEl) return;
+
+      rowEl.innerHTML = `
+        <form onsubmit="handleUpdatePostLog(event, '${bookId}', '${postId}')" class="w-full space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Post Date</label>
+              <input type="date" id="edit-post-date-${postId}" value="${escapeHTML(post.date)}" required
+                class="w-full px-2 py-1 text-xs bg-gray-50 border border-subtle rounded focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Channel / Platform</label>
+              <input type="text" id="edit-post-platform-${postId}" value="${escapeHTML(post.platform || '')}" placeholder="e.g., Instagram"
+                class="w-full px-2 py-1 text-xs bg-gray-50 border border-subtle rounded focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Note</label>
+            <input type="text" id="edit-post-note-${postId}" value="${escapeHTML(post.note || '')}" placeholder="Optional note..."
+              class="w-full px-2 py-1 text-xs bg-gray-50 border border-subtle rounded focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-0.5">
+            <button type="button" onclick="openHistoryModal('${bookId}')" class="px-2.5 py-1 rounded text-xs text-gray-500 hover:bg-gray-100 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-3 py-1 rounded text-xs font-semibold bg-ink text-white hover:bg-gray-800 cursor-pointer">Save Date</button>
+          </div>
+        </form>
+      `;
+    }
+
+    function handleUpdatePostLog(e, bookId, postId) {
+      e.preventDefault();
+      const book = appState.books.find(b => b.id === bookId);
+      const post = book?.posts?.find(p => p.id === postId);
+      if (!book || !post) return;
+
+      const newDate = document.getElementById(`edit-post-date-${postId}`)?.value;
+      const newPlatform = document.getElementById(`edit-post-platform-${postId}`)?.value.trim() || '';
+      const newNote = document.getElementById(`edit-post-note-${postId}`)?.value.trim() || '';
+      if (!newDate) return;
+
+      post.date = newDate;
+      post.platform = newPlatform;
+      post.note = newNote;
+
+      saveState();
+      renderApp();
+      openHistoryModal(bookId);
+      showToast(`Updated post date to ${formatShortDate(newDate)}`);
+    }
+
+    // =========================================================================
+    // MANAGE CATEGORIES MODAL
+    // =========================================================================
+    function openCategoryModal() {
+      setActiveCategoryType(activeCategoryModalType);
+      document.getElementById('category-modal').classList.remove('hidden');
+    }
+
+    function closeCategoryModal() {
+      document.getElementById('category-modal').classList.add('hidden');
+      const newType = document.getElementById('new-item-type')?.value || 'book';
+      const bulkType = document.getElementById('bulk-item-type')?.value || 'book';
+      const editType = document.getElementById('edit-item-type')?.value || 'book';
+      const filterType = document.getElementById('filter-type')?.value || 'all';
+
+      populateCategoryDropdown('new-item-category', newType, document.getElementById('new-item-category')?.value);
+      populateCategoryDropdown('bulk-item-category', bulkType, document.getElementById('bulk-item-category')?.value);
+      populateCategoryDropdown('edit-item-category', editType, document.getElementById('edit-item-category')?.value);
+      populateCategoryDropdown('filter-category', filterType, document.getElementById('filter-category')?.value, true);
+      renderApp();
+    }
+
+    function setActiveCategoryType(type) {
+      activeCategoryModalType = type;
+      ['book', 'bundle', 'merchandise'].forEach(t => {
+        const btn = document.getElementById(`cat-tab-${t}`);
+        if (!btn) return;
+        btn.className = t === type
+          ? 'py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white text-ink cursor-pointer'
+          : 'py-1.5 text-xs sm:text-sm font-medium rounded-lg text-gray-600 hover:text-ink cursor-pointer';
+      });
+      document.getElementById('new-category-name').value = '';
+      renderCategoryList();
+    }
+
+    function renderCategoryList() {
+      const container = document.getElementById('category-list-container');
+      const list = appState.categories[activeCategoryModalType] || [];
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="p-4 text-xs text-gray-500 text-center bg-gray-50">No categories yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map((cat, idx) => `
+        <div id="cat-row-${idx}" class="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-white text-xs sm:text-sm">
+          <span class="font-medium text-ink">${escapeHTML(cat)}</span>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="openRenameCategoryRow(${idx})" class="text-xs text-gray-600 hover:text-ink font-medium cursor-pointer">Rename</button>
+            <button type="button" onclick="deleteCategory(${idx})" class="text-xs text-terracotta-text hover:underline font-medium cursor-pointer">Remove</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function handleAddCategorySubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-category-name');
+      const name = input.value.trim();
+      if (!name) return;
+
+      const list = appState.categories[activeCategoryModalType] || [];
+      if (list.some(c => c.toLowerCase() === name.toLowerCase())) {
+        showToast('Category already exists');
+        return;
+      }
+
+      list.push(name);
+      appState.categories[activeCategoryModalType] = list;
+      input.value = '';
+      saveState();
+      renderCategoryList();
+      showToast(`Added "${name}"`);
+    }
+
+    function openRenameCategoryRow(index) {
+      const list = appState.categories[activeCategoryModalType] || [];
+      const current = list[index];
+      if (!current) return;
+
+      const rowEl = document.getElementById(`cat-row-${index}`);
+      if (!rowEl) return;
+
+      rowEl.innerHTML = `
+        <form onsubmit="handleRenameCategorySubmit(event, ${index})" class="w-full flex items-center gap-2">
+          <input type="text" id="rename-cat-input-${index}" value="${escapeHTML(current)}" required
+            class="flex-1 px-2.5 py-1 text-xs sm:text-sm bg-gray-50 border border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400/40" />
+          <button type="button" onclick="renderCategoryList()" class="px-2.5 py-1 text-xs text-gray-500 hover:bg-gray-100 rounded cursor-pointer">Cancel</button>
+          <button type="submit" class="px-3 py-1 text-xs font-semibold bg-ink text-white hover:bg-gray-800 rounded cursor-pointer">Save</button>
+        </form>
+      `;
+      const input = document.getElementById(`rename-cat-input-${index}`);
+      input?.focus();
+      input?.select();
+    }
+
+    function handleRenameCategorySubmit(e, index) {
+      e.preventDefault();
+      const input = document.getElementById(`rename-cat-input-${index}`);
+      const newName = input?.value.trim();
+      if (!newName) return;
+
+      const list = appState.categories[activeCategoryModalType] || [];
+      const oldName = list[index];
+      if (!oldName) return;
+
+      if (list.some((c, i) => i !== index && c.toLowerCase() === newName.toLowerCase())) {
+        showToast('Another category already has that name');
+        return;
+      }
+
+      list[index] = newName;
+      appState.books.forEach(b => {
+        if (b.type === activeCategoryModalType && b.category === oldName) {
+          b.category = newName;
+        }
+      });
+
+      saveState();
+      renderCategoryList();
+      showToast(`Renamed "${oldName}" to "${newName}"`);
+    }
+
+    function deleteCategory(index) {
+      const list = appState.categories[activeCategoryModalType] || [];
+      const removed = list[index];
+      if (!removed) return;
+
+      list.splice(index, 1);
+      const fallback = list[0] || 'General';
+      appState.books.forEach(b => {
+        if (b.type === activeCategoryModalType && b.category === removed) {
+          b.category = fallback;
+        }
+      });
+
+      saveState();
+      renderCategoryList();
+      showToast(`Removed "${removed}"`);
+    }
+
+    // =========================================================================
+    // EXPORT & IMPORT BACKUP
+    // =========================================================================
+    function openBackupModal() {
+      document.getElementById('import-json-file').value = '';
+      document.getElementById('backup-modal').classList.remove('hidden');
+    }
+
+    function closeBackupModal() {
+      document.getElementById('backup-modal').classList.add('hidden');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `book-social-scheduler-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported JSON backup');
+    }
+
+    function exportCSV() {
+      const headers = ['Title', 'Type', 'Category', 'Sold Out', 'Last Posted', 'Days Unposted', 'Priority Status', 'Total Posts'];
+      const lines = [headers.join(',')];
+
+      appState.books.forEach(book => {
+        const lastDate = getLastPostDate(book) || 'Never';
+        const days = getDaysSinceLastPost(book);
+        const meta = getPriorityMeta(book, days);
+        const row = [
+          csvEscape(book.title),
+          csvEscape(getTypeLabel(book.type)),
+          csvEscape(book.category),
+          csvEscape(book.soldOut ? 'Yes' : 'No'),
+          csvEscape(lastDate),
+          csvEscape(Number.isFinite(days) ? String(days) : 'Never'),
+          csvEscape(meta.label),
+          csvEscape(String(book.posts?.length || 0))
+        ];
+        lines.push(row.join(','));
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `book-social-scheduler-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported CSV report');
+    }
+
+    function handleImportJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (!parsed || !Array.isArray(parsed.books)) {
+            showToast('Invalid backup file format');
+            return;
+          }
+          const cats = parsed.categories || {};
+          appState = {
+            categories: {
+              book: Array.isArray(cats.book) && cats.book.length ? [...cats.book] : [...DEFAULT_CATEGORIES.book],
+              bundle: Array.isArray(cats.bundle) && cats.bundle.length ? [...cats.bundle] : [...DEFAULT_CATEGORIES.bundle],
+              merchandise: Array.isArray(cats.merchandise) && cats.merchandise.length ? [...cats.merchandise] : [...DEFAULT_CATEGORIES.merchandise]
+            },
+            books: parsed.books.map(b => ({
+              ...b,
+              type: ['book', 'bundle', 'merchandise'].includes(b.type) ? b.type : 'book',
+              category: b.category || 'General',
+              soldOut: Boolean(b.soldOut),
+              posts: Array.isArray(b.posts) ? b.posts : []
+            }))
+          };
+          saveState();
+          populateCategoryDropdown('filter-category', document.getElementById('filter-type').value, 'all', true);
+          closeBackupModal();
+          renderApp();
+          showToast('Catalog restored from backup');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not parse JSON file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function csvEscape(val) {
+      const s = String(val || '');
+      if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      populateCategoryDropdown('filter-category', 'all', 'all', true);
+      populateCategoryDropdown('new-item-category', 'book');
+      populateCategoryDropdown('bulk-item-category', 'book');
+      renderApp();
+      initCloudSync();
+    });
+
+    // Expose inline event handlers on window for module script compatibility
+    Object.assign(window, {
+      openCategoryModal,
+      openBackupModal,
+      openAddModal,
+      setSuggestionGroup,
+      renderApp,
+      handleTypeFilterChange,
+      clearFilters,
+      openLogPostModal,
+      closeLogPostModal,
+      setPlatformTag,
+      handleLogPostSubmit,
+      closeAddModal,
+      switchAddTab,
+      populateCategoryDropdown,
+      handleSingleAddSubmit,
+      handleBulkAddSubmit,
+      openHistoryModal,
+      closeHistoryModal,
+      handleEditBookSubmit,
+      deleteCurrentBook,
+      openEditPostRow,
+      undoPostLog,
+      handleUpdatePostLog,
+      setActiveCategoryType,
+      handleAddCategorySubmit,
+      openRenameCategoryRow,
+      deleteCategory,
+      renderCategoryList,
+      handleRenameCategorySubmit,
+      closeBackupModal,
+      exportJSON,
+      exportCSV,
+      handleImportJSON,
+      toggleSoldOut
+    });
+  </script>
+</body>
+</html>
